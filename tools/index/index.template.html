@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visualizations</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1b1b1b; --mute:#6b6b66; --line:#dcdad2; --accent:#1f4fd8; --warn:#b45309; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14151a; --card:#1d1f27; --ink:#ececec; --mute:#9a9ca6; --line:#303340; --accent:#7aa2ff; --warn:#f0a050; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+  header { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); padding:14px 20px; display:flex; flex-wrap:wrap; gap:10px 14px; align-items:center; }
+  h1 { font-size:18px; margin:0 8px 0 0; }
+  input[type=search], select, button { font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:7px 10px; }
+  input[type=search] { min-width:220px; flex:1 1 220px; max-width:420px; }
+  button { cursor:pointer; } button:hover { border-color:var(--accent); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { border-radius:999px; padding:4px 11px; font-size:13px; }
+  .chip[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .spacer { flex:1; }
+  main { padding:20px; max-width:1400px; margin:0 auto; }
+  .status { color:var(--mute); font-size:13px; margin-bottom:14px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:16px; }
+  .card { display:flex; flex-direction:column; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; color:inherit; text-decoration:none; transition:transform .12s, border-color .12s; }
+  .card:hover { transform:translateY(-2px); border-color:var(--accent); }
+  .thumb { aspect-ratio:16/10; background:linear-gradient(135deg,var(--line),transparent); object-fit:cover; width:100%; display:block; }
+  .body { padding:12px 14px 14px; display:flex; flex-direction:column; gap:8px; flex:1; }
+  .title { font-weight:650; font-size:16px; }
+  .desc { color:var(--mute); font-size:13.5px; }
+  .langs { display:flex; gap:5px; flex-wrap:wrap; }
+  .lang { font-size:11.5px; border:1px solid var(--line); border-radius:6px; padding:1px 6px; }
+  .meta { margin-top:auto; font-size:12px; color:var(--mute); display:flex; flex-wrap:wrap; gap:4px 12px; }
+  .warn { color:var(--warn); font-weight:600; }
+  .empty { text-align:center; color:var(--mute); padding:60px 10px; }
+  code { background:var(--card); border:1px solid var(--line); border-radius:5px; padding:1px 5px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="h1">Visualizations</h1>
+  <input type="search" id="q" autocomplete="off">
+  <div class="chips" id="langChips"></div>
+  <select id="sort"></select>
+  <span class="spacer"></span>
+  <button id="pick" hidden></button>
+  <button id="ui" title="Language / Язык">RU / EN</button>
+</header>
+<main>
+  <div class="status" id="status"></div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden></div>
+</main>
+<script type="application/json" id="viz-index">/*VIZ_INDEX*/</script>
+<script>
+(() => {
+  "use strict";
+  const T = {
+    en: { title: "Visualizations", search: "Search title or description…", all: "All languages", sortNew: "Newest first", sortTitle: "By title", sortSize: "Smallest first", pick: "Choose folder…", count: (n, t) => n === t ? `${t} visualization(s)` : `${n} of ${t}`, generated: "Index built", live: "scanned from the chosen folder",
+      steps: "steps", min: "min", tokens: "tokens", empty: "Nothing found.", emptyNone: "No visualizations in this index yet. Build one with scripts/viz-ru.sh, then reload this page, or press “Choose folder…” (Chrome/Edge) to scan a folder live.",
+      big: "large file: GitHub limit is 100 MB", pickErr: "Could not read the folder", open: "Open" },
+    ru: { title: "Визуализации", search: "Поиск по названию и описанию…", all: "Все языки", sortNew: "Сначала новые", sortTitle: "По названию", sortSize: "Сначала лёгкие", pick: "Выбрать папку…", count: (n, t) => n === t ? `Визуализаций: ${t}` : `${n} из ${t}`, generated: "Индекс собран", live: "прочитано из выбранной папки",
+      steps: "шагов", min: "мин", tokens: "токенов", empty: "Ничего не найдено.", emptyNone: "В этом индексе пока пусто. Создайте визуализацию через scripts/viz-ru.sh и обновите страницу или нажмите «Выбрать папку…» (Chrome/Edge), чтобы просканировать папку вживую.",
+      big: "большой файл: лимит GitHub 100 МБ", pickErr: "Не удалось прочитать папку", open: "Открыть" },
+  };
+  const $ = (id) => document.getElementById(id);
+  let lang = localStorage.getItem("viz-index-lang") || ((navigator.language || "en").slice(0, 2) === "ru" ? "ru" : "en");
+  const t = () => T[lang];
+  let data = JSON.parse($("viz-index").textContent);
+  let source = "embedded", activeLang = "", live = false;
+
+  const fmtSec = (s) => s == null ? "" : s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} ${t().min}` : s >= 60 ? `${Math.round(s / 60)} ${t().min}` : `${s} s`;
+  const fmtSize = (b) => b >= 1048576 ? `${(b / 1048576).toFixed(b >= 10485760 ? 0 : 1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
+  const fmtDate = (iso) => { try { return new Date(iso).toLocaleDateString(lang === "ru" ? "ru-RU" : "en-GB"); } catch { return ""; } };
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  function card(it) {
+    const a = el("a", "card");
+    a.href = it.href || "#";
+    if (it.open) a.addEventListener("click", (e) => { e.preventDefault(); it.open(); });
+    const img = el("img", "thumb"); img.alt = ""; img.loading = "lazy";
+    if (it.previewUrl || it.preview) img.src = it.previewUrl || it.preview; else img.style.visibility = "hidden";
+    a.append(img);
+    const body = el("div", "body");
+    body.append(el("div", "title", it.title));
+    if (it.description) body.append(el("div", "desc", it.description));
+    if (it.langs && it.langs.length) { const l = el("div", "langs"); for (const x of it.langs) l.append(el("span", "lang", x.label || x.code)); body.append(l); }
+    const meta = el("div", "meta");
+    if (it.steps) meta.append(el("span", "", `${it.steps} ${t().steps}`));
+    if (it.sizeBytes) { const s = el("span", it.sizeWarn ? "warn" : "", fmtSize(it.sizeBytes)); if (it.sizeWarn) s.title = t().big; meta.append(s); }
+    if (it.sec) meta.append(el("span", "", fmtSec(it.sec)));
+    if (it.tokens) meta.append(el("span", "", `${it.tokens.toLocaleString()} ${t().tokens}`));
+    if (it.model) meta.append(el("span", "", it.model));
+    if (it.createdAt) meta.append(el("span", "", fmtDate(it.createdAt)));
+    body.append(meta); a.append(body);
+    return a;
+  }
+
+  function render() {
+    document.documentElement.lang = lang;
+    $("h1").textContent = t().title; document.title = t().title;
+    $("q").placeholder = t().search;
+    const sort = $("sort"), cur = sort.value || "new";
+    sort.replaceChildren(...[["new", t().sortNew], ["title", t().sortTitle], ["size", t().sortSize]].map(([v, l]) => { const o = el("option", "", l); o.value = v; return o; }));
+    sort.value = cur;
+    const pick = $("pick"); pick.textContent = t().pick; pick.hidden = typeof window.showDirectoryPicker !== "function";
+    const codes = [...new Map(data.items.flatMap((i) => (i.langs || []).map((l) => [l.code, l.label || l.code]))).entries()];
+    const chips = $("langChips"); chips.replaceChildren();
+    if (codes.length > 1) {
+      const mk = (code, label) => { const b = el("button", "chip", label); b.setAttribute("aria-pressed", String(activeLang === code)); b.addEventListener("click", () => { activeLang = code; render(); }); return b; };
+      chips.append(mk("", t().all), ...codes.map(([c, l]) => mk(c, l)));
+    }
+    const q = $("q").value.trim().toLowerCase();
+    let items = data.items.filter((i) => (!activeLang || (i.langs || []).some((l) => l.code === activeLang)) && (!q || `${i.title} ${i.description || ""} ${i.project || ""}`.toLowerCase().includes(q)));
+    const by = sort.value;
+    items = [...items].sort((a, b) => by === "title" ? a.title.localeCompare(b.title) : by === "size" ? (a.sizeBytes || 0) - (b.sizeBytes || 0) : String(b.createdAt).localeCompare(String(a.createdAt)));
+    $("grid").replaceChildren(...items.map(card));
+    $("status").textContent = `${t().count(items.length, data.items.length)} · ${live ? t().live : `${t().generated}: ${fmtDate(data.generatedAt)}`}`;
+    const empty = $("empty"); empty.hidden = items.length > 0; empty.textContent = data.items.length ? t().empty : t().emptyNone;
+  }
+
+  // ---- "Choose folder": read the subfolders live (File System Access API; Chrome / Edge) ----
+  async function scanFolder(root) {
+    const items = [];
+    for await (const [name, h] of root.entries()) {
+      if (h.kind !== "directory" || name.startsWith(".") || name === "node_modules") continue;
+      try {
+        let meta = null;
+        try { meta = JSON.parse(await (await (await h.getFileHandle("viz-meta.json")).getFile()).text()); } catch {}
+        let dist = null; try { dist = await h.getDirectoryHandle("dist"); } catch {}
+        if (!dist) continue;
+        let pageHandle = null, pageName = null;
+        for await (const [n, f] of dist.entries()) if (f.kind === "file" && n.endsWith(".html") && !pageHandle) { pageHandle = f; pageName = n; }
+        if (!pageHandle) continue;
+        const file = await pageHandle.getFile();
+        if (!meta) { // no viz-meta.json yet: read just the <title> from the head of the page
+          const head = await file.slice(0, 65536).text();
+          meta = { title: ((head.match(/<title>([\s\S]*?)<\/title>/i) || [])[1] || name).replace(/\s+/g, " ").trim(), description: ((head.match(/<meta[^>]+name=["']description["'][^>]*content=["']([^"']*)/i) || [])[1] || ""), langs: [], createdAt: new Date(file.lastModified).toISOString() };
+        }
+        let previewUrl = null;
+        try { previewUrl = URL.createObjectURL(await (await h.getFileHandle("preview.jpg")).getFile()); } catch {}
+        items.push({ ...meta, project: name, sizeBytes: file.size, sizeWarn: file.size > 50 * 1048576, previewUrl, href: "#",
+          open: () => { const w = window.open("", "_blank"); if (w) w.location = URL.createObjectURL(file); } });
+      } catch { /* unreadable subfolder: skip */ }
+    }
+    return items;
+  }
+  $("pick").addEventListener("click", async () => {
+    try {
+      const root = await window.showDirectoryPicker({ mode: "read" });
+      const items = await scanFolder(root);
+      data = { generatedAt: new Date().toISOString(), count: items.length, items }; live = true; activeLang = ""; render();
+    } catch (e) { if (e && e.name !== "AbortError") alert(`${t().pickErr}: ${e.message}`); }
+  });
+
+  window.__vizIndex = { scanFolder }; // used by the automated check (OPFS directory handle stands in for the picker)
+  $("q").addEventListener("input", render); $("sort").addEventListener("change", render);
+  $("ui").addEventListener("click", () => { lang = lang === "ru" ? "en" : "ru"; localStorage.setItem("viz-index-lang", lang); render(); });
+  render();
+
+  // served over http(s) (GitHub Pages, any static host): prefer the freshest index.json next to this page
+  if (location.protocol.startsWith("http")) fetch("index.json", { cache: "no-store" }).then((r) => r.ok ? r.json() : null).then((j) => { if (j && Array.isArray(j.items) && !live) { data = j; source = "index.json"; render(); } }).catch(() => {});
+})();
+</script>
+</body>
+</html>

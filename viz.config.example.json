@@ -1,0 +1,51 @@
+{
+  "outDir": "~/src/visualize",
+  "defaultProfile": "quality",
+  "langs": [
+    "ru",
+    "en",
+    "hu",
+    "zh"
+  ],
+  "timeoutMin": 180,
+  "models": {
+    "agent": "qwen4:35b-a3b",
+    "translate": "qwen4:35b-a3b"
+  },
+  "profiles": {
+    "quality": {
+      "note": "best results, slowest",
+      "models": {
+        "agent": "qwen4:35b-a3b",
+        "translate": "qwen4:35b-a3b"
+      },
+      "langs": [
+        "ru",
+        "en",
+        "hu",
+        "zh"
+      ]
+    },
+    "fast": {
+      "note": "two languages, same model",
+      "models": {
+        "agent": "qwen4:35b-a3b"
+      },
+      "langs": [
+        "ru",
+        "en"
+      ],
+      "timeoutMin": 180
+    },
+    "light": {
+      "note": "small machines: replace with a model that fits your RAM (see doctor)",
+      "models": {
+        "agent": "qwen3.8:27b-mlx"
+      },
+      "langs": [
+        "ru",
+        "en"
+      ]
+    }
+  }
+}

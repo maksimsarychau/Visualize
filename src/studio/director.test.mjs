@@ -168,9 +168,11 @@ test("studioPage escapes HTML in titles, subtitles, tabs, labels, and prevents <
   assert.match(html, /&lt;b&gt;Tab&lt;\/b&gt;/);
   assert.match(html, /&lt;svg onload=1&gt;/);
 
-  // Exactly one opening and one closing script tag in the entire document
+  // One executable script plus one inert JSON data block (build stats); no extra tags can be injected
   assert.equal((html.match(/<script>/gi) || []).length, 1);
-  assert.equal((html.match(/<\/script>/gi) || []).length, 1);
+  assert.equal((html.match(/<script type="application\/json" id="viz-stats">/gi) || []).length, 1);
+  assert.equal((html.match(/<script type="application\/json" id="viz-dict">/gi) || []).length, 1);
+  assert.equal((html.match(/<\/script>/gi) || []).length, 3);
   assert.doesNotThrow(() => new vm.Script(extractInlineScript(html)));
 });
 

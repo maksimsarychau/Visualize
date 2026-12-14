@@ -71,3 +71,26 @@ describe("scripts/studio-voice.mjs Kokoro spoken-text normalizer", () => {
     );
   });
 });
+
+describe("studio-voice language defaults", () => {
+  it("keeps Kokoro af_heart for English", async () => {
+    const { parseArgs, applyLangDefaults } = await import("./studio-voice.mjs");
+    const o = applyLangDefaults(parseArgs(["steps.json", "--out", "v.json"]), {});
+    assert.equal(o.voice, "af_heart");
+    assert.equal(o.backend, "kokoro");
+  });
+  it("uses silero-xenia on the local server for Russian", async () => {
+    const { parseArgs, applyLangDefaults } = await import("./studio-voice.mjs");
+    const o = applyLangDefaults(parseArgs(["steps.json", "--out", "v.json", "--lang", "ru"]), {});
+    assert.equal(o.voice, "silero-xenia");
+    assert.equal(o.backend, "http");
+    assert.equal(o.ttsUrl, "http://127.0.0.1:8880/v1");
+  });
+  it("lets --voice, --tts-url and TTS_URL override the Russian defaults", async () => {
+    const { parseArgs, applyLangDefaults } = await import("./studio-voice.mjs");
+    const o = applyLangDefaults(parseArgs(["s.json", "--out", "v.json", "--lang", "ru", "--voice", "piper-ruslan"]), { TTS_URL: "http://h:1/v1" });
+    assert.equal(o.voice, "piper-ruslan");
+    assert.equal(o.ttsUrl, "http://h:1/v1");
+    assert.equal(applyLangDefaults(parseArgs(["s.json", "--out", "v.json", "--lang", "ru", "--tts-url", "http://x/v1"]), { TTS_URL: "http://h:1/v1" }).ttsUrl, "http://x/v1");
+  });
+});
