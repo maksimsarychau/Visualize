@@ -1,5 +1,7 @@
 # Code of Conduct
 
+Language: English | [Русский](docs/ru/CODE_OF_CONDUCT.md)
+
 ## Our pledge
 
 We as members, contributors and leaders pledge to make taking part in this project a harassment-free experience for everyone, regardless of age, body size, visible or invisible disability, ethnicity, sex characteristics, gender identity and expression, level of experience, education, socio-economic status, nationality, personal appearance, race, caste, colour, religion, or sexual identity and orientation.

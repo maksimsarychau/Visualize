@@ -11,7 +11,7 @@
 ## 1. Одна команда
 
 ```sh
-git clone <this repository> && cd Visualize         # или откройте уже имеющуюся копию
+git clone https://github.com/maksimsarychau/Visualize.git && cd Visualize         # или откройте уже имеющуюся копию
 scripts/setup-local.sh                               # выводит план и лицензии, спрашивает один раз, устанавливает
 scripts/viz-ru.sh setup                              # та же команда через основную точку входа
 ```

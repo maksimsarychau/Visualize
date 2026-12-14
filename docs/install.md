@@ -11,7 +11,7 @@ Status: macOS on Apple Silicon is what this was built and tested on (the install
 ## 1. One command
 
 ```sh
-git clone <this repository> && cd Visualize         # or open your existing copy
+git clone https://github.com/maksimsarychau/Visualize.git && cd Visualize         # or open your existing copy
 scripts/setup-local.sh                               # prints the plan and the licences, asks once, installs
 scripts/viz-ru.sh setup                              # the same command through the main entry point
 ```

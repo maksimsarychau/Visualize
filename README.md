@@ -1,3 +1,5 @@
+<p align="center">English | <a href="README.ru.md">Русский</a></p>
+
 <h1 align="center">Visualize</h1>
 
 <p align="center">
@@ -39,7 +41,7 @@
 Полностью локальный вариант (Ollama + локальные голоса, без облачных сервисов). English: [docs/install.md](docs/install.md). Для Claude Code / Codex / Antigravity без локальных моделей см. [Install](#install) ниже.
 
 ```sh
-git clone https://github.com/Aaryan1524/Visualize.git && cd Visualize   # или откройте свою копию
+git clone https://github.com/maksimsarychau/Visualize.git && cd Visualize   # или откройте свою копию
 scripts/setup-local.sh --dry-run          # посмотреть план, ничего не меняя
 scripts/setup-local.sh                    # установка: зависимости, окружение ~/tts-ru, голоса, skill (спросит один раз, покажет лицензии)
 scripts/setup-local.sh --check            # проверить уже установленное

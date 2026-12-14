@@ -1,5 +1,7 @@
 # Contributing to Visualize
 
+Language: English | [Русский](docs/ru/CONTRIBUTING.md)
+
 Thank you for helping. Visualize is an Agent Skill: a coding agent reads `SKILL.md`, writes a small model of an idea, draws it from the kit, and proves with checks that the page shows what the model computed. A contribution is good when it makes the **next figure an agent builds** clearer, truer or better looking, not only the one in front of you.
 
 ## Ways to help
