@@ -1,5 +1,7 @@
 # Security policy
 
+Language: English | [Русский](docs/ru/SECURITY.md)
+
 ## Supported versions
 
 Security fixes go into the latest release. Please upgrade with `git pull` in the folder where the skill is installed.

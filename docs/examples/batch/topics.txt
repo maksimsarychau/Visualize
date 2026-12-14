@@ -1,0 +1,15 @@
+# Пример пакета: четыре темы, разные настройки в строках.
+# Запуск:  scripts/viz-ru.sh batch docs/examples/batch/topics.txt
+# Сначала посмотреть план:  scripts/viz-ru.sh batch docs/examples/batch/topics.txt --dry-run
+
+# 1. Обычная тема: модель, языки и профиль из viz.config.json
+как работает замок с цилиндровым механизмом
+
+# 2. Только русский и английский: вдвое быстрее
+[langs=ru,en] как устроен DNS: что происходит, когда вводишь адрес сайта
+
+# 3. Смешанный язык: русские объяснения и китайские слова с произношением
+[langs=ru,en,zh] объясни по-русски десять китайских слов про семью: иероглифы, значение и произношение с тонами
+
+# 4. Страница в основе английская, другой профиль
+[base=en profile=fast] how a bloom filter answers "is this word in the set" without storing the words

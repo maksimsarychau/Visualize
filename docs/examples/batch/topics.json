@@ -1,0 +1,9 @@
+{
+  "defaults": { "langs": ["ru", "en"] },
+  "items": [
+    "как работает замок с цилиндровым механизмом",
+    "как устроен DNS: что происходит, когда вводишь адрес сайта",
+    { "topic": "объясни по-русски десять китайских слов про семью: иероглифы, значение и произношение с тонами", "langs": ["ru", "en", "zh"] },
+    { "topic": "how a bloom filter answers \"is this word in the set\" without storing the words", "base": "en", "profile": "fast" }
+  ]
+}

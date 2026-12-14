@@ -795,3 +795,66 @@ input:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* language + voice switcher, build stats */
+.sd-lang {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  padding: 2px;
+  border-radius: 999px;
+  border: 1px solid var(--hair);
+  background: var(--glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  pointer-events: auto;
+}
+.sd-lang[hidden], .sd-voice[hidden], .sd-stats[hidden] { display: none; }
+.sd-lang-btn {
+  appearance: none;
+  height: 24px;
+  min-width: 32px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-3);
+  font: 600 11px/1 var(--sans);
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.sd-lang-btn:hover { color: var(--ink); }
+.sd-lang-btn[aria-pressed="true"] { background: var(--ink); color: var(--paper, #fff); }
+.sd-voice {
+  appearance: none;
+  height: 30px;
+  max-width: 130px;
+  padding: 0 24px 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--hair);
+  background: var(--glass) no-repeat right 9px center / 8px;
+  color: var(--ink-2);
+  font: 500 11.5px/1 var(--sans);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.sd-voice:hover { color: var(--ink); border-color: var(--hair-strong); }
+.sd-stats {
+  margin: 4px 0 0;
+  font: 500 10.5px/1.3 var(--mono, ui-monospace, monospace);
+  color: var(--ink-3);
+  letter-spacing: 0.01em;
+}
+
+/* mixed-language narration: transcription above foreign words, "repeat word" chips */
+.sd-xw { ruby-position: over; font-weight: 600; }
+.sd-xw rt { font-size: 0.62em; font-weight: 400; opacity: 0.85; letter-spacing: 0.02em; }
+.sd-words { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 8px; }
+.sd-words[hidden] { display: none; }
+.sd-word { display: inline-flex; align-items: baseline; gap: 8px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--sd-line, rgba(127,127,127,.35)); background: var(--sd-panel, rgba(127,127,127,.12)); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+.sd-word:hover { border-color: currentColor; }
+.sd-word-text { font-size: 17px; font-weight: 600; }
+.sd-word-pinyin { opacity: 0.85; font-style: italic; }
+.sd-word-gloss { opacity: 0.7; }
+.sd-word-gloss::before { content: "— "; }
+.sd-subtitle-text:has(.sd-xw) { line-height: 2.1; }

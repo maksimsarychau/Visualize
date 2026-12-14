@@ -149,6 +149,8 @@ function directorRuntime(CONFIG, externalSimModel) {
   const telemetryEl = $("sd-telemetry");
   const themeBtn = $("sd-theme-btn");
   const soundBtn = $("sd-sound-btn");
+  const langBox = $("sd-lang");
+  const voiceSel = $("sd-voice");
   const calloutLayer = $("sd-callouts");
   const calloutSvg = $("sd-callout-svg");
   const challengeEl = $("sd-challenge");
@@ -171,6 +173,128 @@ function directorRuntime(CONFIG, externalSimModel) {
   const CONTROLS = CONFIG.controls || [];
   const TELEMETRY = CONFIG.telemetry || [];
   const VOICE = CONFIG.voice || null;
+
+  // ---- i18n: narration language, voice and button labels ----
+  // voice.json v2: { defaultLang, languages: { ru: { label, default, voices: { id: { label, variants } } }, en: {...} } }
+  // (variants[name] may be a string that aliases another variant's clips). Older single-voice files still work.
+  const MULTI = VOICE && VOICE.languages && typeof VOICE.languages === "object" ? VOICE : null;
+  const UI = {
+    en: { play: "Play", pause: "Pause", playAria: "Play narration", pauseAria: "Pause narration", sound: "Sound", muted: "Muted", soundAria: "Toggle narration sound", light: "Light", dark: "Dark", toLight: "Switch to light theme", toDark: "Switch to dark theme", tune: "Tune", challenge: "Challenge", nowYouTry: "Now you try", verified: "✓ Verified", next: "Continue →", finish: "Finish ✓", prev: "Previous step", nextStep: "Next step", reset: "Reset view", language: "Language", voice: "Voice", success: "Verified with the live simulation.", hintTune: "Use the presets or Tune sliders below — verified live.", built: "Built locally with {model} in {time} · {tokens} tokens", min: "min", sec: "s", hour: "h", repeatWord: "Repeat word", words: "Words" },
+    ru: { play: "Играть", pause: "Пауза", playAria: "Включить озвучку", pauseAria: "Поставить озвучку на паузу", sound: "Звук", muted: "Без звука", soundAria: "Включить или выключить озвучку", light: "Светлая", dark: "Тёмная", toLight: "Светлая тема", toDark: "Тёмная тема", tune: "Настройка", challenge: "Задача", nowYouTry: "Теперь вы", verified: "✓ Проверено", next: "Далее →", finish: "Готово ✓", prev: "Предыдущий шаг", nextStep: "Следующий шаг", reset: "Сбросить вид", language: "Язык", voice: "Голос", success: "Проверено на живой модели.", hintTune: "Используйте пресеты или ползунки «Настройка» ниже — проверка идёт вживую.", built: "Создано локально моделью {model} за {time} · {tokens} токенов", min: "мин", sec: "с", hour: "ч", repeatWord: "Повторить слово", words: "Слова" },
+    hu: { play: "Lejátszás", pause: "Szünet", playAria: "Narráció lejátszása", pauseAria: "Narráció szüneteltetése", sound: "Hang", muted: "Némítva", soundAria: "Narráció hangjának be- és kikapcsolása", light: "Világos", dark: "Sötét", toLight: "Váltás világos témára", toDark: "Váltás sötét témára", tune: "Beállítás", challenge: "Feladat", nowYouTry: "Most te jössz", verified: "✓ Ellenőrizve", next: "Tovább →", finish: "Kész ✓", prev: "Előző lépés", nextStep: "Következő lépés", reset: "Nézet visszaállítása", language: "Nyelv", voice: "Hang", success: "Az élő szimulációval ellenőrizve.", hintTune: "Használd az előbeállításokat vagy a lenti Beállítás csúszkáit — az ellenőrzés élőben történik.", built: "Helyben készült a(z) {model} modellel {time} alatt · {tokens} token", min: "perc", sec: "mp", hour: "óra", repeatWord: "Szó ismétlése", words: "Szavak" },
+    zh: { play: "播放", pause: "暂停", playAria: "播放讲解", pauseAria: "暂停讲解", sound: "声音", muted: "静音", soundAria: "开关讲解声音", light: "浅色", dark: "深色", toLight: "切换到浅色主题", toDark: "切换到深色主题", tune: "调节", challenge: "挑战", nowYouTry: "轮到你了", verified: "✓ 已验证", next: "继续 →", finish: "完成 ✓", prev: "上一步", nextStep: "下一步", reset: "重置视角", language: "语言", voice: "声音", success: "已通过实时仿真验证。", hintTune: "使用预设或下方“调节”滑块——实时验证。", built: "由本地模型 {model} 生成，用时 {time} · {tokens} 个 token", min: "分", sec: "秒", hour: "小时", repeatWord: "重读单词", words: "词汇" },
+  };
+  const t = (key) => {
+    const L = UI[state.lang] || UI.en;
+    return L[key] ?? UI.en[key] ?? key;
+  };
+  // ---- page-text dictionary: translates the scene's own text (labels, tiles, callouts, telemetry) on language change ----
+  // Built at generation time by scripts/studio-dict.mjs: { base, entries: [{ ru: "{0} бита", en: "{0} bits" }, ...] }.
+  // Numbers are templated ({0}, {1}) so live values keep working. Without a dictionary nothing here runs.
+  const DICT = (() => {
+    try {
+      const d = JSON.parse(($("viz-dict") && $("viz-dict").textContent) || "null");
+      return d && Array.isArray(d.entries) && d.entries.length ? d : null;
+    } catch { return null; }
+  })();
+  const DICT_INDEX = new Map();
+  if (DICT) for (const entry of DICT.entries) for (const k of Object.keys(entry)) if (!DICT_INDEX.has(entry[k])) DICT_INDEX.set(entry[k], entry);
+  const DICT_SKIP = "[data-i18n],.sd-lang,#sd-voice,option,script,style,#sd-subtitle,#sd-words,#sd-stats,.sd-util-btn,.sd-btn-play,.sd-continue-btn,#sd-tune-btn,#sd-challenge-btn";
+  const dictTpl = (text) => {
+    const nums = [];
+    const tpl = text.replace(/\d+(?:[.,]\d+)?/g, (m) => { nums.push(m); return "{" + (nums.length - 1) + "}"; });
+    return { tpl, nums };
+  };
+  const dictFill = (tpl, nums, lang) =>
+    tpl.replace(/\{(\d+)\}/g, (_, i) => (nums[+i] == null ? "{" + i + "}" : lang === "ru" || lang === "hu" ? nums[+i].replace(".", ",") : nums[+i].replace(",", ".")));
+  const dictTranslate = (text) => {
+    const m = String(text).match(/^(\s*)([\s\S]*?)(\s*)$/);
+    const core = m[2].replace(/\s+/g, " ");
+    if (!core) return null;
+    const { tpl, nums } = dictTpl(core);
+    const entry = DICT_INDEX.get(tpl);
+    const target = entry && entry[state.lang];
+    if (target == null) return null;
+    const out = dictFill(target, nums, state.lang);
+    return out === core ? null : m[1] + out + m[3];
+  };
+  // Every translated node remembers the text it was written with, so each language is derived from the ORIGINAL text:
+  // two source strings may share a translation (Операция / ОПЕРАЦИЯ -> 操作) and must still come back unchanged.
+  const nodeSrc = new WeakMap();
+  const attrSrc = new WeakMap();
+  const dictTextNode = (n) => {
+    const p = n.parentElement;
+    if (!p || p.closest(DICT_SKIP)) return;
+    const cur = n.nodeValue, rec = nodeSrc.get(n);
+    const src = rec && rec.out === cur ? rec.src : cur;
+    const r = dictTranslate(src);
+    const next = r != null ? r : src;
+    if (next !== cur) n.nodeValue = next; // never rewrite an equal value: it would re-trigger the observer
+    if (r != null) nodeSrc.set(n, { src, out: next }); else nodeSrc.delete(n);
+  };
+  const dictAttrs = (el) => {
+    if (!el.getAttribute || el.closest(DICT_SKIP) || el.hasAttribute("data-i18n-aria")) return;
+    const recs = attrSrc.get(el) || {};
+    for (const a of ["title", "aria-label"]) {
+      const cur = el.getAttribute(a);
+      if (!cur) continue;
+      const rec = recs[a];
+      const src = rec && rec.out === cur ? rec.src : cur;
+      const r = dictTranslate(src);
+      const next = r != null ? r : src;
+      if (next !== cur) el.setAttribute(a, next);
+      if (r != null) recs[a] = { src, out: next }; else delete recs[a];
+    }
+    attrSrc.set(el, recs);
+  };
+  const dictTree = (root) => {
+    if (root.nodeType === 3) { dictTextNode(root); return; }
+    if (root.nodeType !== 1) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n;
+    while ((n = w.nextNode())) dictTextNode(n);
+    dictAttrs(root);
+    root.querySelectorAll("[title],[aria-label]").forEach(dictAttrs);
+  };
+  let dictObserver = null;
+  let titleSrc = null;
+  const applyDict = () => {
+    if (!DICT) return;
+    dictTree(document.body);
+    if (titleSrc === null) titleSrc = document.title;
+    const tt = dictTranslate(titleSrc);
+    document.title = tt != null ? tt : titleSrc;
+    if (!dictObserver) {
+      dictObserver = new MutationObserver((records) => {
+        for (const r of records) {
+          if (r.type === "characterData") dictTextNode(r.target);
+          else if (r.type === "attributes") dictAttrs(r.target);
+          else r.addedNodes.forEach(dictTree);
+        }
+      });
+      dictObserver.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["title", "aria-label"] });
+    }
+  };
+
+  const readPref = () => {
+    try { return JSON.parse(localStorage.getItem("viz-voice-pref") || "null") || {}; } catch { return {}; }
+  };
+  const savePref = () => {
+    try { localStorage.setItem("viz-voice-pref", JSON.stringify({ lang: state.lang, voices: { ...(readPref().voices || {}), [state.lang]: state.voiceId } })); } catch {}
+  };
+  const pickVoice = (lang) => {
+    const L = MULTI && MULTI.languages[lang];
+    if (!L || !L.voices) return null;
+    const saved = (readPref().voices || {})[lang];
+    return (saved && L.voices[saved] && saved) || (L.default && L.voices[L.default] && L.default) || Object.keys(L.voices)[0] || null;
+  };
+  const initialLang = () => {
+    if (MULTI) {
+      const pref = readPref().lang;
+      return (pref && MULTI.languages[pref] && pref) || (MULTI.defaultLang && MULTI.languages[MULTI.defaultLang] && MULTI.defaultLang) || Object.keys(MULTI.languages)[0];
+    }
+    return VOICE && UI[VOICE.lang] ? VOICE.lang : "en";
+  };
 
   const compileErrors = [];
   const runtimeIssues = [];
@@ -242,6 +366,8 @@ function directorRuntime(CONFIG, externalSimModel) {
     theme: CONFIG.themeDefault === "dark" ? "dark" : "light",
     playing: false,
     soundOn: true,
+    lang: initialLang(),
+    voiceId: null,
     controlsOpen: false,
     captionsCollapsed: true,
     challengePinned: false,
@@ -252,6 +378,8 @@ function directorRuntime(CONFIG, externalSimModel) {
     telemetrySnapshot: [],
     calloutBoxes: [],
   };
+
+  state.voiceId = MULTI ? pickVoice(state.lang) : null;
 
   let controller = null;
   let audioEl = null;
@@ -310,6 +438,15 @@ function directorRuntime(CONFIG, externalSimModel) {
 
   function getVoiceClip(stepIdx, variantName) {
     if (!VOICE) return null;
+    if (MULTI) {
+      const L = MULTI.languages[state.lang];
+      const V = L && L.voices && (L.voices[state.voiceId] || L.voices[L.default] || Object.values(L.voices)[0]);
+      const vmap = V && V.variants;
+      if (!vmap) return null;
+      const at = (k) => (typeof vmap[k] === "string" ? vmap[vmap[k]] : vmap[k]);
+      const list = (Array.isArray(at(variantName)) && at(variantName)) || (Array.isArray(at(VARIANTS[0]?.name)) && at(VARIANTS[0]?.name)) || Object.values(vmap).map((v) => (typeof v === "string" ? vmap[v] : v)).find(Array.isArray);
+      return (list && list[stepIdx]) || null;
+    }
     const map = VOICE.variants && typeof VOICE.variants === "object" ? VOICE.variants : VOICE;
     const list =
       (Array.isArray(map?.[variantName]) && map[variantName]) ||
@@ -320,7 +457,24 @@ function directorRuntime(CONFIG, externalSimModel) {
     return list[stepIdx] || null;
   }
 
+  let wordEl = null;
+  const stopWord = () => {
+    if (wordEl) { try { wordEl.pause(); wordEl.onended = null; wordEl.src = ""; } catch {} wordEl = null; }
+  };
+  // "Repeat word": plays the word's own short clip with its language's voice; the narration pauses and resumes after it.
+  function playWord(w) {
+    if (!w || !w.audio) return;
+    stopWord();
+    const resume = audioEl && !audioEl.paused ? audioEl : null;
+    if (resume) resume.pause();
+    const el = new Audio(String(w.audio).startsWith("data:") ? w.audio : `data:${w.type || "audio/mpeg"};base64,${w.audio}`);
+    wordEl = el;
+    el.onended = () => { if (wordEl === el) wordEl = null; if (resume && audioEl === resume) resume.play().catch(() => {}); };
+    el.play().catch(() => { if (wordEl === el) wordEl = null; });
+  }
+
   function stopAudio() {
+    stopWord();
     if (audioEl) {
       try {
         audioEl.pause();
@@ -337,13 +491,110 @@ function directorRuntime(CONFIG, externalSimModel) {
     if (subProgressFill) subProgressFill.style.width = `${(clamped * 100).toFixed(1)}%`;
   }
 
+  const fmtTime = (sec) => {
+    const s = Math.max(0, Math.round(Number(sec) || 0)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    return h ? `${h} ${t("hour")} ${m} ${t("min")}` : m ? `${m} ${t("min")} ${r} ${t("sec")}` : `${r} ${t("sec")}`;
+  };
+
+  function renderStats() {
+    const el = $("sd-stats");
+    if (!el) return;
+    let data = null;
+    try { data = JSON.parse(($("viz-stats") && $("viz-stats").textContent) || "null"); } catch {}
+    if (!data || !data.totalSec) { el.hidden = true; return; }
+    const tokens = (Number(data.inputTokens) || 0) + (Number(data.outputTokens) || 0);
+    el.textContent = t("built").replace("{model}", data.model || "local model").replace("{time}", fmtTime(data.totalSec)).replace("{tokens}", tokens.toLocaleString(state.lang));
+    el.title = `in ${Number(data.inputTokens || 0).toLocaleString(state.lang)} / out ${Number(data.outputTokens || 0).toLocaleString(state.lang)}`;
+    el.hidden = false;
+  }
+
+  function applyI18n() {
+    document.documentElement.lang = state.lang;
+    document.querySelectorAll("[data-i18n]").forEach((n) => { n.textContent = t(n.dataset.i18n); });
+    document.querySelectorAll("[data-i18n-aria]").forEach((n) => {
+      const v = t(n.dataset.i18nAria);
+      n.setAttribute("aria-label", v);
+      if (n.hasAttribute("title")) n.setAttribute("title", v);
+    });
+    if (langBox) langBox.setAttribute("aria-label", t("language"));
+    if (voiceSel) voiceSel.setAttribute("aria-label", t("voice"));
+    renderStats();
+    applyDict();
+  }
+
+  function buildVoiceOptions() {
+    if (!voiceSel || !MULTI) return;
+    const L = MULTI.languages[state.lang];
+    const ids = Object.keys((L && L.voices) || {});
+    voiceSel.innerHTML = "";
+    for (const id of ids) {
+      const o = document.createElement("option");
+      o.value = id;
+      o.textContent = L.voices[id].label || id;
+      voiceSel.appendChild(o);
+    }
+    voiceSel.value = state.voiceId || "";
+    voiceSel.hidden = ids.length < 2;
+  }
+
+  function buildI18nControls() {
+    if (!MULTI) return;
+    const ids = Object.keys(MULTI.languages);
+    if (langBox && ids.length > 1) {
+      langBox.innerHTML = "";
+      for (const id of ids) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "sd-lang-btn";
+        b.dataset.lang = id;
+        b.textContent = MULTI.languages[id].short || id.toUpperCase();
+        b.title = MULTI.languages[id].label || id;
+        b.setAttribute("aria-pressed", String(id === state.lang));
+        b.addEventListener("click", () => setLang(id));
+        langBox.appendChild(b);
+      }
+      langBox.hidden = false;
+    }
+    if (voiceSel) voiceSel.addEventListener("change", () => setVoice(voiceSel.value));
+    buildVoiceOptions();
+  }
+
+  function refreshAfterVoiceChange() {
+    savePref();
+    stopAudio();
+    updateSoundUI();
+    updatePlayUI();
+    updateThemeUI();
+    updateSubtitle();
+    if (state.playing && state.soundOn) startCurrentStepMedia();
+  }
+
+  function setLang(id) {
+    if (!MULTI || !MULTI.languages[id] || id === state.lang) return;
+    state.lang = id;
+    state.voiceId = pickVoice(id);
+    if (langBox) langBox.querySelectorAll(".sd-lang-btn").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === id)));
+    buildVoiceOptions();
+    applyI18n();
+    refreshAfterVoiceChange();
+    if (typeof evaluateChallenge === "function") evaluateChallenge(false);
+  }
+
+  function setVoice(id) {
+    const L = MULTI && MULTI.languages[state.lang];
+    if (!L || !L.voices[id] || id === state.voiceId) return;
+    state.voiceId = id;
+    if (voiceSel) voiceSel.value = id;
+    refreshAfterVoiceChange();
+  }
+
   function updateThemeUI() {
     document.documentElement.dataset.theme = state.theme;
     document.body.dataset.theme = state.theme;
     if (themeBtn) {
       const label = themeBtn.querySelector("span");
-      if (label) label.textContent = state.theme === "dark" ? "Light" : "Dark";
-      themeBtn.setAttribute("aria-label", state.theme === "dark" ? "Switch to light theme" : "Switch to dark theme");
+      if (label) label.textContent = state.theme === "dark" ? t("light") : t("dark");
+      themeBtn.setAttribute("aria-label", state.theme === "dark" ? t("toLight") : t("toDark"));
     }
   }
 
@@ -351,7 +602,8 @@ function directorRuntime(CONFIG, externalSimModel) {
     if (!soundBtn) return;
     soundBtn.setAttribute("aria-pressed", String(state.soundOn));
     const label = soundBtn.querySelector("span");
-    if (label) label.textContent = state.soundOn ? "Sound" : "Muted";
+    if (label) label.textContent = state.soundOn ? t("sound") : t("muted");
+    soundBtn.setAttribute("aria-label", t("soundAria"));
     const wave = soundBtn.querySelector(".sd-sound-wave");
     if (wave) wave.style.opacity = state.soundOn ? "1" : "0.2";
   }
@@ -359,9 +611,9 @@ function directorRuntime(CONFIG, externalSimModel) {
   function updatePlayUI() {
     if (!playBtn) return;
     playBtn.dataset.playing = String(state.playing);
-    playBtn.setAttribute("aria-label", state.playing ? "Pause narration" : "Play narration");
+    playBtn.setAttribute("aria-label", state.playing ? t("pauseAria") : t("playAria"));
     const label = playBtn.querySelector(".sd-play-label");
-    if (label) label.textContent = state.playing ? "Pause" : "Play";
+    if (label) label.textContent = state.playing ? t("pause") : t("play");
   }
 
   function syncSlidersFromParams() {
@@ -436,11 +688,51 @@ function directorRuntime(CONFIG, externalSimModel) {
     state.telemetrySnapshot = snap;
   }
 
+  function renderWords(clip) {
+    const box = $("sd-words");
+    if (!box) return;
+    box.textContent = "";
+    const list = clip && Array.isArray(clip.words) ? clip.words : [];
+    box.hidden = !list.length;
+    for (const w of list) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "sd-word";
+      b.title = b.ariaLabel = t("repeatWord");
+      const zh = document.createElement("span");
+      zh.className = "sd-word-text";
+      zh.lang = w.lang;
+      zh.textContent = w.text;
+      b.append("▶ ", zh);
+      if (w.pinyin) { const py = document.createElement("span"); py.className = "sd-word-pinyin"; py.textContent = w.pinyin; b.append(py); }
+      if (w.gloss) { const g = document.createElement("span"); g.className = "sd-word-gloss"; g.textContent = w.gloss; b.append(g); }
+      b.addEventListener("click", (e) => { e.stopPropagation(); playWord(w); });
+      box.append(b);
+    }
+  }
+
   function updateSubtitle() {
     const step = STEPS[state.step];
     const clip = getVoiceClip(state.step, state.variant);
     const text = (clip && clip.text) || step?.narration || step?.title || "";
-    if (subtitleTextEl) subtitleTextEl.textContent = text;
+    if (subtitleTextEl) {
+      subtitleTextEl.textContent = "";
+      if (clip && Array.isArray(clip.parts) && Array.isArray(clip.words)) {
+        // mixed-language narration: foreign words get their transcription above them (ruby)
+        for (const p of clip.parts) {
+          if (typeof p === "string") { subtitleTextEl.append(p); continue; }
+          const w = clip.words[p.w];
+          if (!w) continue;
+          const ruby = document.createElement("ruby");
+          ruby.className = "sd-xw";
+          ruby.lang = w.lang;
+          ruby.append(w.text);
+          if (w.pinyin) { const rt = document.createElement("rt"); rt.textContent = w.pinyin; ruby.append(rt); }
+          subtitleTextEl.append(ruby);
+        }
+      } else subtitleTextEl.textContent = text;
+    }
+    renderWords(clip);
     if (subtitleBtn) {
       subtitleBtn.dataset.collapsed = String(state.captionsCollapsed);
       subtitleBtn.setAttribute("aria-pressed", String(!state.captionsCollapsed));
@@ -485,11 +777,11 @@ function directorRuntime(CONFIG, externalSimModel) {
     if (challengePromptEl) challengePromptEl.textContent = tryOut.prompt;
     if (challengeStatusEl) {
       challengeStatusEl.textContent = ok
-        ? tryOut.successText || "Verified with the live simulation."
-        : "Use the presets or Tune sliders below — verified live.";
+        ? tryOut.successText || t("success")
+        : t("hintTune");
     }
     if (continueBtn) {
-      continueBtn.textContent = state.step < STEPS.length - 1 ? "Continue →" : "Finish ✓";
+      continueBtn.textContent = state.step < STEPS.length - 1 ? t("next") : t("finish");
     }
   }
 
@@ -1077,6 +1369,8 @@ function directorRuntime(CONFIG, externalSimModel) {
     state.step = Math.max(0, Math.min(Math.max(0, STEPS.length - 1), initialHash.step));
   }
 
+  buildI18nControls();
+  applyI18n();
   updateThemeUI();
   updateSoundUI();
   updatePlayUI();
@@ -1161,6 +1455,7 @@ function directorRuntime(CONFIG, externalSimModel) {
     get variant() {
       return state.variant;
     },
+    uiStrings: () => Object.values(UI).flatMap((L) => Object.values(L)),
     seekStep: (k) => seekStep(k),
     setVariant: (name) => setVariant(name),
     setSim: (patch) => setSim(patch),
@@ -1194,6 +1489,8 @@ function directorRuntime(CONFIG, externalSimModel) {
       theme: state.theme,
       playing: state.playing,
       soundOn: state.soundOn,
+      lang: state.lang,
+      voiceId: state.voiceId,
       controlsOpen: state.controlsOpen,
       captionsOpen: !state.captionsCollapsed,
       params: { ...state.params },
@@ -1273,11 +1570,11 @@ export function studioPage(o = {}) {
     .join("");
 
   const tuneToggleHtml = controls.length
-    ? `<button type="button" class="sd-btn sd-btn-toggle" id="sd-tune-btn" aria-pressed="false" aria-controls="sd-tune">${ICONS.tune}<span>Tune</span></button>`
+    ? `<button type="button" class="sd-btn sd-btn-toggle" id="sd-tune-btn" aria-pressed="false" aria-controls="sd-tune">${ICONS.tune}<span data-i18n="tune">Tune</span></button>`
     : "";
 
   const challengeToggleHtml = hasAnyChallenge
-    ? `<button type="button" class="sd-btn sd-btn-toggle" id="sd-challenge-btn" aria-pressed="false" aria-controls="sd-challenge"><span>Challenge</span></button>`
+    ? `<button type="button" class="sd-btn sd-btn-toggle" id="sd-challenge-btn" aria-pressed="false" aria-controls="sd-challenge"><span data-i18n="challenge">Challenge</span></button>`
     : "";
 
   const extrasDivider = controls.length || hasAnyChallenge ? `<div class="sd-divider" aria-hidden="true"></div>` : "";
@@ -1307,6 +1604,7 @@ ${directorCss()}
     <div class="sd-brand">
       <h1 class="sd-title">${esc(title)}</h1>
       ${about ? `<p class="sd-about">${esc(about)}</p>` : ""}
+      <p class="sd-stats" id="sd-stats" hidden></p>
       ${hint ? `<span class="sd-hint">${esc(hint)}</span>` : ""}
     </div>
     <nav class="sd-steps" id="sd-steps" aria-label="Story steps">${stepPillsHtml}</nav>
@@ -1315,14 +1613,16 @@ ${directorCss()}
       <div class="sd-utils">
         <button type="button" class="sd-util-btn" id="sd-theme-btn" aria-label="Toggle color theme">${ICONS.theme}<span>${themeDefault === "dark" ? "Light" : "Dark"}</span></button>
         <button type="button" class="sd-util-btn" id="sd-sound-btn" aria-pressed="true" aria-label="Toggle narration sound">${ICONS.sound}<span>Sound</span></button>
+        <div class="sd-lang" id="sd-lang" role="group" aria-label="Language" hidden></div>
+        <select class="sd-voice" id="sd-voice" aria-label="Voice" hidden></select>
       </div>
     </div>
   </header>
 
   <aside class="sd-challenge" id="sd-challenge" data-verified="false" aria-live="polite" hidden>
     <div class="sd-challenge-head">
-      <span class="sd-challenge-kicker">Now you try</span>
-      <span class="sd-challenge-badge">✓ Verified</span>
+      <span class="sd-challenge-kicker" data-i18n="nowYouTry">Now you try</span>
+      <span class="sd-challenge-badge" data-i18n="verified">✓ Verified</span>
     </div>
     <p class="sd-challenge-prompt" id="sd-challenge-prompt"></p>
     <p class="sd-challenge-status" id="sd-challenge-status"></p>
@@ -1332,6 +1632,7 @@ ${directorCss()}
   </aside>
 
   <div class="sd-subtitle-wrap">
+    <div class="sd-words" id="sd-words" hidden></div>
     <button type="button" class="sd-subtitle" id="sd-subtitle" data-collapsed="true" aria-pressed="false" title="Captions (C)">
       <span class="sd-subtitle-text" id="sd-subtitle-text"></span>
       <span class="sd-subtitle-cc">CC</span>
@@ -1343,19 +1644,21 @@ ${directorCss()}
 
   <footer class="sd-dock" role="toolbar" aria-label="Playback and controls">
     <div class="sd-dock-group">
-      <button type="button" class="sd-btn sd-btn-icon" id="sd-prev" aria-label="Previous step">${ICONS.prev}</button>
+      <button type="button" class="sd-btn sd-btn-icon" id="sd-prev" aria-label="Previous step" data-i18n-aria="prev">${ICONS.prev}</button>
       <button type="button" class="sd-btn sd-btn-play" id="sd-play" data-playing="false" aria-label="Play narration">${ICONS.play}${ICONS.pause}<span class="sd-play-label">Play</span></button>
-      <button type="button" class="sd-btn sd-btn-icon" id="sd-next" aria-label="Next step">${ICONS.next}</button>
+      <button type="button" class="sd-btn sd-btn-icon" id="sd-next" aria-label="Next step" data-i18n-aria="nextStep">${ICONS.next}</button>
     </div>
     ${variantsHtml}
     ${extrasDivider}
     <div class="sd-dock-group">
       ${tuneToggleHtml}
       ${challengeToggleHtml}
-      <button type="button" class="sd-btn sd-btn-icon" id="sd-reset-btn" aria-label="Reset camera view" title="Reset view">${ICONS.reset}</button>
+      <button type="button" class="sd-btn sd-btn-icon" id="sd-reset-btn" aria-label="Reset camera view" title="Reset view" data-i18n-aria="reset">${ICONS.reset}</button>
     </div>
   </footer>
 
+<script type="application/json" id="viz-dict">${safeJson(o.dict ?? null)}</script>
+<script type="application/json" id="viz-stats">${safeJson(o.stats ?? null)}</script>
 <script>
 ${cleanedModel}
 ${cleanedBundle}
