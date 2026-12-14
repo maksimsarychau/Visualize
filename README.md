@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="#установка">Установка</a> ·
+  <a href="#fully-local">Fully local</a> ·
   <a href="#30-second-quick-start">Quick start</a> ·
   <a href="#showcase">Showcase</a> ·
   <a href="#architecture">Architecture</a> ·
@@ -36,23 +36,23 @@
 
 <p align="center"><sub><b>High-Bypass Turbofan Jet Engine — Complete End-to-End 7-Step Demo</b> — built from <code>/visualize explain how a jet engine works</code>.<br>Orthographic matte-clay 3D CAD, procedural GLSL volumetric airflow &amp; jet exhaust, Dim &amp; Illuminate camera tour, Airliner (8:1) ↔ Fighter (1:1) morph, and Light/Dark modes.<br><a href="https://github.com/Aaryan1524/Visualize/releases/download/v3.1.0/turbofan-studio-demo.mp4"><b>▶ Watch the complete end-to-end HD demo (MP4, 1280×800)</b></a> · <a href="https://github.com/Aaryan1524/Visualize/releases/download/v3.1.0/turbofan-studio-tour.mp4"><b>▶ Narrated voice tour (MP4, with sound)</b></a></sub></p>
 
-## Установка
+## Fully local
 
-Полностью локальный вариант (Ollama + локальные голоса, без облачных сервисов). English: [docs/install.md](docs/install.md). Для Claude Code / Codex / Antigravity без локальных моделей см. [Install](#install) ниже.
+The fully local setup (Ollama + local voices, nothing sent to a cloud service). To use the skill with Claude Code, Codex or Antigravity on hosted models instead, see [Install](#install) below.
 
 ```sh
-git clone https://github.com/maksimsarychau/Visualize.git && cd Visualize   # или откройте свою копию
-scripts/setup-local.sh --dry-run          # посмотреть план, ничего не меняя
-scripts/setup-local.sh                    # установка: зависимости, окружение ~/tts-ru, голоса, skill (спросит один раз, покажет лицензии)
-scripts/setup-local.sh --check            # проверить уже установленное
-scripts/viz-ru.sh doctor                  # какая из ваших моделей Ollama подходит этой машине
-scripts/viz-ru.sh --auto "как работает замок"          # первая страница: ru, en, hu, zh с озвучкой
-scripts/viz-local.sh --auto "how a lock works"         # то же, но только английский (быстрее); --fast = en+ru, --all-languages = все четыре
+git clone https://github.com/maksimsarychau/Visualize.git && cd Visualize
+scripts/setup-local.sh --dry-run          # show the plan, change nothing
+scripts/setup-local.sh                    # install: dependencies, ~/tts-ru environment, voices, skill (shows licences, asks once)
+scripts/setup-local.sh --check            # verify an existing install
+scripts/viz-ru.sh doctor                  # which of your Ollama models fits this machine
+scripts/viz-ru.sh --auto "how a lock works"            # first page: ru, en, hu, zh with voice-over
+scripts/viz-local.sh --auto "how a lock works"         # same, English only (faster); --fast = en+ru, --all-languages = all four
 ```
 
-Скрипт установки: [`scripts/setup-local.sh`](scripts/setup-local.sh) (короткая форма: `scripts/viz-ru.sh setup`). Голоса и окружение он кладёт в `~/tts-ru` (другое место: `--dir`), модель Ollama скачивается флагом `--pull MODEL`. Нужны Node 24+, Python 3.10 до 3.12 (или `uv`), Ollama и CLI `claude`. Проверено на macOS (Apple Silicon); Linux не проверялся, Windows не поддерживается.
+The installer is [`scripts/setup-local.sh`](scripts/setup-local.sh) (short form: `scripts/viz-ru.sh setup`). It puts the environment and voices in `~/tts-ru` (change with `--dir`) and pulls an Ollama model with `--pull MODEL`. Needs Node 24+, Python 3.10 to 3.12 (or `uv`), Ollama and the `claude` CLI. Tested on macOS (Apple Silicon); Linux is untested and Windows is not supported.
 
-Подробнее: [установка](docs/ru/install.md) · [все команды](docs/ru/usage.md) · [выбор модели](docs/ru/choosing-a-model.md) · [батч и каталог](docs/ru/batch-and-catalog.md).
+More: [install](docs/install.md) · [all commands](docs/usage.md) · [choosing a model](docs/choosing-a-model.md) · [batch and catalog](docs/batch-and-catalog.md).
 
 ---
 
@@ -150,7 +150,7 @@ git clone https://github.com/Aaryan1524/Visualize.git ~/.gemini/config/skills/vi
 
 *(In Codex, type `$visualize ...`.)*
 
-> **Fully local?** One command installs the voices and tools ([docs/install.md](docs/install.md)). Run it on your own models with Ollama (Claude Code or Codex), plus a local LLM for narration and a Russian voice option: see [docs/usage.md](docs/usage.md) (all commands, with a ready batch example), [docs/ollama.md](docs/ollama.md), [docs/choosing-a-model.md](docs/choosing-a-model.md) (which model, `viz.config.json`), [docs/batch-and-catalog.md](docs/batch-and-catalog.md) (several topics in a row, a catalog page of everything built) and [docs/local-russian-voice.md](docs/local-russian-voice.md) (Russian, English, Hungarian, Chinese voices). Every doc also exists in Russian: [docs/ru/](docs/ru/) (Русская версия: `docs/ru/usage.md`, установка: `docs/ru/install.md`).
+> **Fully local?** One command installs the voices and tools ([docs/install.md](docs/install.md)). Run it on your own models with Ollama (Claude Code or Codex), plus a local LLM for narration and a Russian voice option: see [docs/usage.md](docs/usage.md) (all commands, with a ready batch example), [docs/ollama.md](docs/ollama.md), [docs/choosing-a-model.md](docs/choosing-a-model.md) (which model, `viz.config.json`), [docs/batch-and-catalog.md](docs/batch-and-catalog.md) (several topics in a row, a catalog page of everything built) and [docs/local-russian-voice.md](docs/local-russian-voice.md) (Russian, English, Hungarian, Chinese voices). Every doc also exists in Russian: [docs/ru/](docs/ru/) (Russian README: [README.ru.md](README.ru.md); install: `docs/ru/install.md`).
 
 You get **one standalone offline HTML file** — interactive 3D orbit or tactile 2D instrument, light & dark themes, live monospace telemetry, offline Kokoro voiceover, What-If variants, Tune sliders, and a model-verified **Now You Try** challenge.
 
