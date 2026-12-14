@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="#установка">Установка</a> ·
+  <a href="#полностью-локально-установка">Полностью локально</a> ·
   <a href="#быстрый-старт-за-30-секунд">Быстрый старт</a> ·
   <a href="#примеры-работ">Примеры</a> ·
   <a href="#архитектура">Архитектура</a> ·
@@ -36,7 +36,7 @@
 
 <p align="center"><sub><b>Двухконтурный турбореактивный двигатель — полная демонстрация из 7 шагов</b> — создана из запроса <code>/visualize explain how a jet engine works</code>.<br>Ортографический матовый «глиняный» 3D CAD, процедурный GLSL-воздушный поток и реактивная струя в объёме, облёт камеры в стиле Dim &amp; Illuminate, морфинг Airliner (8:1) ↔ Fighter (1:1), светлая и тёмная темы.<br><a href="https://github.com/Aaryan1524/Visualize/releases/download/v3.1.0/turbofan-studio-demo.mp4"><b>▶ Смотреть полную демонстрацию в HD (MP4, 1280×800)</b></a> · <a href="https://github.com/Aaryan1524/Visualize/releases/download/v3.1.0/turbofan-studio-tour.mp4"><b>▶ Тур с голосом (MP4, со звуком)</b></a></sub></p>
 
-## Установка
+## Полностью локально (установка)
 
 Полностью локальный вариант (Ollama + локальные голоса, без облачных сервисов). English: [docs/install.md](docs/install.md). Для Claude Code / Codex / Antigravity без локальных моделей см. [Подключение к агенту](#подключение-к-агенту) ниже.
 
